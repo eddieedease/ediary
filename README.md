@@ -43,7 +43,7 @@ Built to run on plain **shared hosting** (PHP 8.1+ & MySQL, no Composer, no Node
 
 ## Development
 
-Requirements: Docker, Node 20+.
+Requirements: Docker, Node 22.22+ or 24.15+ (Angular 22 refuses older versions; `nvm use` picks it up from `.nvmrc`).
 
 ```bash
 # 1. Backend: PHP 8.3 + Apache + MySQL 8.4 (+ Adminer)
