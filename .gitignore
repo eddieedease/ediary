@@ -1,0 +1,19 @@
+# Dependencies & builds
+node_modules/
+web/dist/
+web/.angular/
+release/
+ediary-release.zip
+
+# Local config & user data
+api/config.php
+api/storage/uploads/*
+!api/storage/uploads/.gitkeep
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

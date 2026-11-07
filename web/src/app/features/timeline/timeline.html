@@ -1,0 +1,205 @@
+<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-4xl font-semibold tracking-tight">{{ 'timeline.title' | t }}</h1>
+      <p class="mt-1 text-stone-500 dark:text-stone-400">{{ 'timeline.subtitle' | t }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex rounded-xl border border-paper-200 bg-white p-1 dark:border-stone-800 dark:bg-stone-900">
+        @for (p of presets; track p) {
+          <button type="button" (click)="setPreset(p)" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+            [class]="preset() === p ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900' : 'text-stone-500 hover:text-stone-800 dark:hover:text-white'">
+            {{ 'timeline.range.' + p | t }}
+          </button>
+        }
+      </div>
+      <div class="flex items-center">
+        <button type="button" class="btn-ghost !p-2" (click)="shift(-1)" aria-label="Previous period"><app-icon name="chevron-left" [size]="18" /></button>
+        <button type="button" class="btn-ghost !p-2" (click)="shift(1)" [disabled]="isCurrent()" aria-label="Next period"><app-icon name="chevron-right" [size]="18" /></button>
+      </div>
+    </div>
+  </header>
+
+  <p class="mb-4 text-sm font-medium text-stone-500">{{ rangeLabel() }}
+    @if (timeline(); as t) { · <span class="text-stone-400">{{ 'timeline.bucket.' + t.bucket | t }}</span> }
+    @if (data.isLoading()) { <span class="ml-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-stone-300 border-t-ink-600 align-[-1px]"></span> }
+  </p>
+
+  @if (timeline(); as t) {
+    <!-- Summary -->
+    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="card p-4">
+        <div class="text-xs font-semibold tracking-wide text-stone-400 uppercase">{{ 'timeline.entries' | t }}</div>
+        <div class="mt-1 font-serif text-3xl font-semibold tabular-nums">{{ t.summary.entries_in_range }}<span class="text-base text-stone-400">/{{ preset() }}</span></div>
+      </div>
+      <div class="card relative overflow-hidden p-4">
+        <div class="text-xs font-semibold tracking-wide text-stone-400 uppercase">{{ 'timeline.streak' | t }}</div>
+        <div class="mt-1 flex items-baseline gap-1.5 font-serif text-3xl font-semibold tabular-nums">
+          {{ t.summary.current_streak }} <app-icon name="flame" [size]="20" class="text-orange-500" />
+        </div>
+        <div class="text-xs text-stone-400">{{ 'timeline.longest' | t: { n: t.summary.longest_streak } }}</div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs font-semibold tracking-wide text-stone-400 uppercase">{{ 'timeline.words' | t }}</div>
+        <div class="mt-1 font-serif text-3xl font-semibold tabular-nums">{{ t.summary.words_in_range.toLocaleString(i18n.intlLocale()) }}</div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs font-semibold tracking-wide text-stone-400 uppercase">{{ 'timeline.images' | t }}</div>
+        <div class="mt-1 font-serif text-3xl font-semibold tabular-nums">{{ t.summary.images_in_range }}</div>
+      </div>
+    </div>
+
+    @if (!t.days.length) {
+      <div class="card flex flex-col items-center gap-3 px-6 py-16 text-center">
+        <app-icon name="chart" [size]="36" class="text-stone-300" />
+        <p class="text-stone-500">{{ 'timeline.empty' | t }}</p>
+        <a routerLink="/day" class="btn-primary">{{ 'journal.write_today' | t }}</a>
+      </div>
+    } @else {
+      <!-- Main chart -->
+      <section class="card mb-6 p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-serif text-lg font-semibold">{{ 'timeline.chart' | t }}</h2>
+          <div class="flex flex-wrap gap-1.5">
+            @for (type of visibleTypes(); track type.id) {
+              <button type="button" class="chip" (click)="toggle(type.id)"
+                [style.border-color]="selected()?.has(type.id) ? type.color : null"
+                [style.background]="selected()?.has(type.id) ? type.color + '18' : null"
+                [style.color]="selected()?.has(type.id) ? type.color : null"
+                [class]="selected()?.has(type.id) ? '' : 'border-paper-200 text-stone-400 dark:border-stone-700'">
+                <app-icon [name]="type.icon" [size]="13" /> {{ i18n.pick(type.label) }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (chartSeries().length) {
+          <app-line-chart [series]="chartSeries()" [from]="t.from" [to]="t.to" [locale]="i18n.intlLocale()" [yAxis]="yAxis()" (pointClick)="openDay($event)" />
+        } @else {
+          <div class="grid h-64 place-items-center text-sm text-stone-400">–</div>
+        }
+      </section>
+
+      <!-- Per item -->
+      <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        @for (c of cards(); track c.type.id) {
+          <div class="card p-4">
+            <div class="flex items-center gap-2">
+              <span class="grid h-7 w-7 place-items-center rounded-lg" [style.background]="c.type.color + '1f'" [style.color]="c.type.color"><app-icon [name]="c.type.icon" [size]="15" /></span>
+              <span class="font-semibold">{{ i18n.pick(c.type.label) }}</span>
+              @if (!c.type.is_active) { <span class="text-xs text-stone-400">({{ 'items.archived' | t }})</span> }
+            </div>
+            @if (c.stats; as s) {
+              <div class="mt-3 flex items-end justify-between gap-3">
+                <div>
+                  <div class="font-serif text-3xl font-semibold tabular-nums" [style.color]="c.type.color">{{ fmt(c.type, s.avg) }}</div>
+                  <div class="text-xs text-stone-400">{{ 'timeline.avg' | t }} · {{ s.count }}×</div>
+                </div>
+                @if (c.spark) {
+                  <svg viewBox="0 0 120 32" class="h-8 w-28 overflow-visible" preserveAspectRatio="none">
+                    <path [attr.d]="c.spark" fill="none" [attr.stroke]="c.type.color" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                  </svg>
+                }
+              </div>
+              <div class="mt-3 flex items-center justify-between border-t border-paper-200 pt-2.5 text-xs dark:border-stone-800">
+                @if (s.change !== null) {
+                  <span class="font-semibold tabular-nums"
+                    [class]="c.verdict === 'good' ? 'text-emerald-600 dark:text-emerald-400' : c.verdict === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-stone-500'">
+                    {{ fmtChange(c.type, s.change) }} <span class="font-normal text-stone-400">{{ 'timeline.vs_prev' | t }}</span>
+                  </span>
+                } @else { <span></span> }
+                <span class="flex items-center gap-1 text-stone-500"><app-icon [name]="trendIcon(s.trend)" [size]="14" /> {{ trendLabel(s.trend) }}</span>
+              </div>
+            } @else {
+              <p class="mt-3 text-sm text-stone-400">{{ 'timeline.no_data' | t }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <!-- Calendar -->
+        <section class="card min-w-0 p-5">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <h2 class="font-serif text-lg font-semibold">{{ 'timeline.calendar' | t }}</h2>
+            <label class="flex items-center gap-2 text-xs text-stone-500">
+              {{ 'timeline.color_by' | t }}
+              <select class="input !w-auto !py-1 text-xs" [value]="heatBy()" (change)="onHeatBy($event)">
+                <option value="entries">{{ 'timeline.words' | t }}</option>
+                @for (type of visibleTypes(); track type.id) {
+                  <option [value]="type.id" [selected]="heatBy() === type.id">{{ i18n.pick(type.label) }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <app-heatmap [cells]="heatCells()" [from]="t.from" [to]="t.to" [color]="heatColor()" [locale]="i18n.intlLocale()"
+            [lessLabel]="'timeline.less' | t" [moreLabel]="'timeline.more' | t" (pick)="openDay($event)" />
+        </section>
+
+        <!-- Insights -->
+        <section class="card p-5">
+          <h2 class="mb-4 flex items-center gap-2 font-serif text-lg font-semibold"><app-icon name="sparkles" [size]="18" class="text-ink-500" /> {{ 'timeline.insights' | t }}</h2>
+          @for (ins of insights(); track $index) {
+            <div class="mb-3 flex gap-3 rounded-xl bg-paper-50 p-3 last:mb-0 dark:bg-stone-800/50">
+              <div class="flex shrink-0 -space-x-1.5 pt-0.5">
+                <span class="grid h-7 w-7 place-items-center rounded-full ring-2 ring-white dark:ring-stone-900" [style.background]="ins.a.color"><app-icon [name]="ins.a.icon" [size]="13" class="text-white" /></span>
+                <span class="grid h-7 w-7 place-items-center rounded-full ring-2 ring-white dark:ring-stone-900" [style.background]="ins.b.color"><app-icon [name]="ins.b.icon" [size]="13" class="text-white" /></span>
+              </div>
+              <div>
+                <p class="text-sm text-stone-700 dark:text-stone-200">{{ ins.text }}</p>
+                <p class="mt-0.5 text-xs text-stone-400">{{ ins.detail }}</p>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-sm text-stone-400">{{ 'timeline.no_insights' | t }}</p>
+          }
+        </section>
+      </div>
+
+      <!-- Vertical timeline of moments -->
+      <section class="card p-5 sm:p-6">
+        <h2 class="mb-2 font-serif text-lg font-semibold">{{ 'nav.journal' | t }}</h2>
+        <ol class="relative">
+          @for (m of moments(); track m.date) {
+            @if (m.header) {
+              <li class="pt-5 pb-2 pl-14 text-xs font-semibold tracking-wider text-stone-400 uppercase first:pt-2">{{ m.header }}</li>
+            }
+            <li class="group relative">
+              <a [routerLink]="['/day', m.date]" class="flex gap-4 rounded-xl py-2.5 pr-2 transition hover:bg-paper-50 dark:hover:bg-stone-800/40">
+                <div class="relative flex w-10 shrink-0 flex-col items-center">
+                  <span class="text-[10px] font-medium text-stone-400 uppercase">{{ m.weekday }}</span>
+                  <span class="font-serif text-lg leading-tight font-semibold tabular-nums">{{ m.dayNum }}</span>
+                </div>
+                <div class="relative flex flex-col items-center">
+                  <span class="mt-2 h-3 w-3 rounded-full ring-4 ring-white dark:ring-stone-900" [style.background]="m.dot"></span>
+                  <span class="absolute top-6 -bottom-3 w-px bg-paper-200 group-last:hidden dark:bg-stone-800"></span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  @if (m.excerpt) {
+                    <p class="line-clamp-2 font-serif text-[15px] leading-relaxed text-stone-700 dark:text-stone-300">{{ m.excerpt }}</p>
+                  }
+                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    @for (c of m.chips; track c.type.id) {
+                      <span class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums" [style.background]="c.type.color + '18'" [style.color]="c.type.color">
+                        <app-icon [name]="c.type.icon" [size]="11" /> {{ c.text }}
+                      </span>
+                    }
+                    @if (m.images) {
+                      <span class="inline-flex items-center gap-1 text-[11px] text-stone-400"><app-icon name="image" [size]="12" /> {{ m.images }}</span>
+                    }
+                  </div>
+                </div>
+              </a>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+  } @else if (data.error()) {
+    <div class="card p-6 text-rose-600">{{ 'error.generic' | t }}</div>
+  } @else {
+    <div class="grid gap-3 sm:grid-cols-4">
+      @for (i of [1, 2, 3, 4]; track i) { <div class="card h-24 animate-pulse"></div> }
+    </div>
+    <div class="card mt-6 h-80 animate-pulse"></div>
+  }
+</div>

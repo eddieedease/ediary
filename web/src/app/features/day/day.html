@@ -1,0 +1,171 @@
+<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-10" (paste)="onPaste($event)">
+  <!-- Header: date + navigation -->
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div class="min-w-0">
+      <div class="mb-1 flex items-center gap-2">
+        @if (relative()) {
+          <span class="rounded-full bg-ink-100 px-2.5 py-0.5 text-xs font-semibold text-ink-700 dark:bg-ink-900/60 dark:text-ink-200">{{ relative() }}</span>
+        }
+        <span class="text-sm text-stone-500 dark:text-stone-400">{{ longDate() }}</span>
+      </div>
+      <h1 class="font-serif text-4xl font-semibold tracking-tight capitalize sm:text-5xl">{{ weekday() }}</h1>
+    </div>
+
+    <div class="flex items-center gap-1">
+      <button type="button" class="btn-ghost !p-2" (click)="shift(-1)" [title]="'Alt + ←'" aria-label="Previous day"><app-icon name="chevron-left" /></button>
+      <div class="relative">
+        <button type="button" class="btn-ghost !px-3" (click)="openPicker()" [title]="'day.pick_date' | t">
+          <app-icon name="calendar" [size]="18" />
+        </button>
+        <input #picker type="date" class="pointer-events-none absolute inset-0 opacity-0" tabindex="-1" [value]="current()" (change)="onPick($event)" aria-hidden="true" />
+      </div>
+      <button type="button" class="btn-ghost !p-2" (click)="shift(1)" [title]="'Alt + →'" aria-label="Next day"><app-icon name="chevron-right" /></button>
+      @if (current() !== today) {
+        <a routerLink="/day" class="btn-ghost text-ink-600 dark:text-ink-300">{{ 'day.today' | t }}</a>
+      }
+    </div>
+  </header>
+
+  <!-- Week strip -->
+  <div class="mb-6 grid grid-cols-7 gap-1.5 sm:max-w-md">
+    @for (d of weekStrip(); track d.date) {
+      <button type="button" (click)="go(d.date)"
+        class="group flex flex-col items-center gap-1 rounded-xl py-2 text-xs transition"
+        [class]="d.date === current() ? 'bg-stone-900 text-white shadow-md dark:bg-white dark:text-stone-900' : 'text-stone-500 hover:bg-paper-100 dark:hover:bg-stone-800'">
+        <span class="uppercase opacity-70">{{ d.dayName }}</span>
+        <span class="text-sm font-semibold tabular-nums" [class.text-ink-600]="d.date === today && d.date !== current()">{{ d.dayNum }}</span>
+        <i class="h-1.5 w-1.5 rounded-full transition" [style.background]="d.has ? (d.color ?? '#a8a29e') : 'transparent'"></i>
+      </button>
+    }
+  </div>
+
+  <div class="grid gap-6" [class]="focusMode() ? 'mx-auto max-w-3xl' : 'lg:grid-cols-[minmax(0,1fr)_340px]'">
+    <!-- Writing -->
+    <section class="min-w-0 space-y-6">
+      <div class="card relative overflow-hidden" [class.opacity-60]="loading()">
+        <div class="flex items-center justify-between border-b border-paper-200 px-5 py-2.5 text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
+          <span class="tabular-nums">{{ wordCount() === 1 ? ('day.word' | t) : ('day.words' | t: { n: wordCount() }) }}</span>
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5" aria-live="polite">
+              @switch (saveState()) {
+                @case ('saving') { <span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span> {{ 'day.saving' | t }} }
+                @case ('dirty') { <span class="h-2 w-2 rounded-full bg-stone-300"></span> {{ 'day.unsaved' | t }} }
+                @case ('error') { <span class="h-2 w-2 rounded-full bg-rose-500"></span> {{ 'day.save_failed' | t }} }
+                @case ('saved') { <app-icon name="check" [size]="13" class="text-emerald-500" /> {{ 'day.saved' | t }} {{ savedTime() }} }
+                @default { @if (savedTime()) { <app-icon name="check" [size]="13" class="text-stone-400" /> {{ savedTime() }} } }
+              }
+            </span>
+            <button type="button" class="rounded-md p-1 hover:bg-paper-100 hover:text-stone-700 dark:hover:bg-stone-800" (click)="focusMode.set(!focusMode())"
+              [title]="'day.focus' | t" [attr.aria-pressed]="focusMode()">
+              <app-icon [name]="focusMode() ? 'minimize' : 'maximize'" [size]="14" />
+            </button>
+          </div>
+        </div>
+
+        @if (isFuture()) {
+          <p class="mx-5 mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">{{ 'day.future' | t }}</p>
+        }
+
+        <textarea #editor class="diary-paper block w-full resize-none bg-transparent px-6 pt-3 pb-8 font-serif text-[1.15rem] text-stone-800 placeholder:text-stone-400 placeholder:italic focus:outline-none sm:px-8 dark:text-stone-100"
+          [style.font-size.rem]="focusMode() ? 1.3 : null" [value]="body()" (input)="onBody($event)" [placeholder]="'day.placeholder' | t" spellcheck="true"
+          [attr.aria-label]="longDate()"></textarea>
+      </div>
+
+      <!-- Images -->
+      <div class="card p-5" (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)"
+        [class]="dragOver() ? 'border-ink-400! ring-4 ring-ink-500/10' : ''">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="flex items-center gap-2 text-sm font-semibold"><app-icon name="image" [size]="16" class="text-stone-400" /> {{ 'day.images' | t }}
+            @if (images().length) { <span class="font-normal text-stone-400">{{ images().length }}</span> }
+          </h2>
+          <button type="button" class="btn-ghost !px-2.5 !py-1.5 text-xs" (click)="browse()"><app-icon name="upload" [size]="14" /> {{ 'day.browse' | t }}</button>
+        </div>
+        <input #files type="file" accept="image/*" multiple class="hidden" (change)="onFiles($event)" />
+
+        @if (images().length || uploads().length) {
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            @for (img of images(); track img.id; let i = $index) {
+              <figure class="group relative animate-fade-up overflow-hidden rounded-xl bg-paper-100 dark:bg-stone-800">
+                <button type="button" class="block aspect-[4/3] w-full" (click)="lightbox.set(i)">
+                  <img [authSrc]="img.id" size="thumb" [alt]="img.caption || img.original_name" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                </button>
+                @if (img.caption) {
+                  <figcaption class="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-3 pt-6 pb-2 text-xs text-white">{{ img.caption }}</figcaption>
+                }
+              </figure>
+            }
+            @for (u of uploads(); track u.name) {
+              <div class="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-paper-300 text-xs text-stone-500 dark:border-stone-700">
+                <span class="h-5 w-5 animate-spin rounded-full border-2 border-ink-200 border-t-ink-600"></span>
+                {{ 'day.uploading' | t }} {{ u.progress }}%
+              </div>
+            }
+          </div>
+        } @else {
+          <button type="button" (click)="browse()"
+            class="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-paper-200 px-4 py-8 text-sm text-stone-500 transition hover:border-ink-300 hover:bg-ink-50/40 dark:border-stone-800 dark:hover:bg-stone-800/40">
+            <app-icon name="image" [size]="26" class="text-stone-300 dark:text-stone-600" />
+            <span>{{ 'day.drop' | t: { browse: ('day.browse' | t) } }}</span>
+          </button>
+        }
+      </div>
+
+      @if (prevDate() || nextDate() || savedTime()) {
+        <div class="flex items-center justify-between gap-2 text-sm whitespace-nowrap">
+          <button type="button" class="btn-ghost !px-2 sm:!px-4" [class.invisible]="!prevDate()" (click)="go(prevDate())"><app-icon name="chevron-left" [size]="16" /> {{ 'day.prev_entry' | t }}</button>
+          @if (savedTime()) {
+            <button type="button" class="btn-danger !px-2.5 !py-1.5 text-xs" (click)="deleteDay()"><app-icon name="trash" [size]="14" /> {{ 'day.delete' | t }}</button>
+          }
+          <button type="button" class="btn-ghost !px-2 sm:!px-4" [class.invisible]="!nextDate()" (click)="go(nextDate())">{{ 'day.next_entry' | t }} <app-icon name="chevron-right" [size]="16" /></button>
+        </div>
+      }
+    </section>
+
+    <!-- Items -->
+    @if (!focusMode()) {
+      <aside class="lg:sticky lg:top-6 lg:self-start">
+        <div class="card p-5">
+          <div class="mb-5 flex items-center justify-between">
+            <h2 class="font-serif text-lg font-semibold">{{ 'day.items' | t }}</h2>
+            <span class="rounded-full bg-paper-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-stone-500 dark:bg-stone-800">{{ loggedCount() }}/{{ types.active().length }}</span>
+          </div>
+          <div class="space-y-7">
+            @for (type of types.active(); track type.id) {
+              <app-item-input [type]="type" [value]="values()[type.id]" (changed)="setValue(type.id, $event)" />
+            } @empty {
+              <div class="space-y-4">
+                @for (i of [1, 2, 3]; track i) { <div class="h-14 animate-pulse rounded-xl bg-paper-100 dark:bg-stone-800"></div> }
+              </div>
+            }
+          </div>
+        </div>
+      </aside>
+    }
+  </div>
+</div>
+
+<!-- Lightbox -->
+@if (activeImage(); as img) {
+  <div class="fixed inset-0 z-50 flex flex-col bg-stone-950/92 backdrop-blur-sm animate-fade-up" (click)="lightbox.set(null)" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-between px-4 py-3 text-sm text-white/70" (click)="$event.stopPropagation()">
+      <span class="truncate">{{ img.original_name }} · {{ img.width }}×{{ img.height }} · {{ formatBytes(img.size_bytes) }}</span>
+      <div class="flex items-center gap-1">
+        <button type="button" class="rounded-lg p-2 hover:bg-white/10 hover:text-rose-300" (click)="deleteImage(img)" [title]="'common.delete' | t"><app-icon name="trash" [size]="18" /></button>
+        <button type="button" class="rounded-lg p-2 hover:bg-white/10" (click)="lightbox.set(null)" [title]="'common.close' | t"><app-icon name="x" [size]="20" /></button>
+      </div>
+    </div>
+    <div class="relative flex min-h-0 flex-1 items-center justify-center px-4">
+      @if (images().length > 1) {
+        <button type="button" class="absolute left-3 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" (click)="$event.stopPropagation(); lightboxStep(-1)"><app-icon name="chevron-left" /></button>
+        <button type="button" class="absolute right-3 z-10 rounded-full bg-white/10 p-3 text-white hover:bg-white/20" (click)="$event.stopPropagation(); lightboxStep(1)"><app-icon name="chevron-right" /></button>
+      }
+      @for (i of [img.id]; track i) {
+        <img [authSrc]="img.id" size="full" [alt]="img.caption" class="max-h-full max-w-full rounded-lg object-contain shadow-2xl" (click)="$event.stopPropagation()" />
+      }
+    </div>
+    <div class="mx-auto w-full max-w-xl px-4 py-4" (click)="$event.stopPropagation()">
+      <input class="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-center text-sm text-white placeholder:text-white/40 focus:border-white/30 focus:outline-none"
+        [value]="img.caption" [placeholder]="'day.caption' | t" (change)="saveCaption(img, $any($event.target).value)" (keydown.enter)="$any($event.target).blur()" />
+    </div>
+  </div>
+}

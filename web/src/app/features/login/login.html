@@ -1,0 +1,68 @@
+<div class="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
+  <!-- soft ink blots in the background -->
+  <div class="pointer-events-none absolute -top-32 -left-24 h-96 w-96 rounded-full bg-ink-300/30 blur-3xl dark:bg-ink-700/20"></div>
+  <div class="pointer-events-none absolute -right-24 -bottom-40 h-[28rem] w-[28rem] rounded-full bg-amber-200/40 blur-3xl dark:bg-amber-900/10"></div>
+
+  <div class="animate-fade-up relative w-full max-w-sm">
+    <div class="mb-8 flex flex-col items-center text-center">
+      <app-logo />
+      <p class="mt-3 font-serif text-lg text-stone-500 italic dark:text-stone-400">{{ 'app.tagline' | t }}</p>
+    </div>
+
+    <div class="card p-7">
+      @switch (status()) {
+        @case ('not_installed') {
+          <div class="text-center">
+            <p class="mb-4 text-stone-600 dark:text-stone-300">{{ 'login.not_installed' | t }}</p>
+            <a class="btn-primary" href="api/install/">{{ 'login.run_installer' | t }} →</a>
+          </div>
+        }
+        @default {
+          <h1 class="font-serif text-2xl font-semibold">{{ 'login.title' | t }}</h1>
+          <p class="mt-1 mb-6 text-sm text-stone-500 dark:text-stone-400">{{ 'login.subtitle' | t }}</p>
+
+          @if (status() === 'down') {
+            <div class="mb-4 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">{{ 'login.api_down' | t }}</div>
+          }
+
+          <form (ngSubmit)="submit()" class="space-y-4">
+            <div>
+              <label class="label" for="username">{{ 'login.username' | t }}</label>
+              <input id="username" name="username" class="input !py-2.5" autocomplete="username" autofocus required
+                [ngModel]="username()" (ngModelChange)="username.set($event)" />
+            </div>
+            <div>
+              <label class="label" for="password">{{ 'login.password' | t }}</label>
+              <input id="password" name="password" type="password" class="input !py-2.5" autocomplete="current-password" required
+                [ngModel]="password()" (ngModelChange)="password.set($event)" />
+            </div>
+            @if (error()) {
+              <p class="animate-fade-up text-sm font-medium text-rose-600 dark:text-rose-400" role="alert">{{ error() }}</p>
+            }
+            <button class="btn-primary w-full !py-2.5" [disabled]="busy() || !username() || !password()">
+              @if (busy()) { <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span> }
+              {{ 'login.submit' | t }}
+            </button>
+          </form>
+
+          @if (dev()) {
+            <div class="mt-6 border-t border-dashed border-paper-200 pt-4 text-center text-xs text-stone-500 dark:border-stone-800">
+              <app-icon name="flag" [size]="12" class="mr-1 align-[-1px]" />
+              {{ 'login.dev_hint' | t: { user: 'user/user123', admin: 'admin/admin123' } }}
+              <div class="mt-2 flex justify-center gap-2">
+                <button type="button" class="chip border-paper-300 hover:border-ink-400 hover:text-ink-600 dark:border-stone-700" (click)="fill('user', 'user123')">user</button>
+                <button type="button" class="chip border-paper-300 hover:border-ink-400 hover:text-ink-600 dark:border-stone-700" (click)="fill('admin', 'admin123')">admin</button>
+              </div>
+            </div>
+          }
+        }
+      }
+    </div>
+
+    <div class="mt-6 text-center text-xs text-stone-400">
+      <button type="button" class="hover:text-stone-700" [class.font-bold]="i18n.locale() === 'nl'" (click)="i18n.set('nl')">Nederlands</button>
+      <span class="mx-2">·</span>
+      <button type="button" class="hover:text-stone-700" [class.font-bold]="i18n.locale() === 'en'" (click)="i18n.set('en')">English</button>
+    </div>
+  </div>
+</div>

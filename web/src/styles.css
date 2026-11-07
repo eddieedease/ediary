@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* Dark mode follows a class on <html>, set by ThemeService (system / light / dark). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+
+  /* Warm paper neutrals */
+  --color-paper-50: #fdfbf7;
+  --color-paper-100: #f8f4ec;
+  --color-paper-200: #efe8da;
+  --color-paper-300: #e2d8c4;
+
+  /* Ink: the accent, a deep indigo like fountain-pen ink */
+  --color-ink-50: #eef0ff;
+  --color-ink-100: #dfe2ff;
+  --color-ink-200: #c4c9ff;
+  --color-ink-300: #a0a5fd;
+  --color-ink-400: #7d7ef8;
+  --color-ink-500: #635ef0;
+  --color-ink-600: #5243e3;
+  --color-ink-700: #4535c8;
+  --color-ink-800: #392ea2;
+  --color-ink-900: #322c80;
+  --color-ink-950: #1e1a4b;
+
+  --animate-fade-up: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.18s ease-out both;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  0%   { transform: scale(0.92); }
+  60%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@layer base {
+  html {
+    @apply bg-paper-50 text-stone-800 antialiased dark:bg-stone-950 dark:text-stone-200;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    @apply bg-ink-200 text-ink-950 dark:bg-ink-700 dark:text-white;
+  }
+  button, [role="button"] { cursor: pointer; }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink-500;
+  }
+}
+
+/* Reusable component classes (Tailwind v4 @utility so they can be @apply-ed and used with variants) */
+@utility card {
+  @apply rounded-2xl border border-paper-200 bg-white shadow-[0_1px_0_rgba(0,0,0,0.02),0_12px_32px_-24px_rgba(60,40,10,0.25)]
+         dark:border-stone-800 dark:bg-stone-900 dark:shadow-none;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition
+         disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-ink-600 text-white shadow-sm hover:bg-ink-700 active:scale-[0.98];
+}
+@utility btn-ghost {
+  @apply btn text-stone-600 hover:bg-paper-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white;
+}
+@utility btn-danger {
+  @apply btn text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50;
+}
+@utility input {
+  @apply block w-full rounded-xl border border-paper-300 bg-white px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400
+         focus:border-ink-500 focus:ring-2 focus:ring-ink-500/20 focus:outline-none
+         dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-semibold tracking-wide text-stone-500 uppercase dark:text-stone-400;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition;
+}
+
+/* Lined-paper feel for the writing area */
+.diary-paper {
+  background-image: linear-gradient(to bottom, transparent calc(2rem - 1px), var(--line-color, rgba(120, 100, 60, 0.09)) 2rem);
+  background-size: 100% 2rem;
+  line-height: 2rem;
+}
+.dark .diary-paper { --line-color: rgba(255, 255, 255, 0.05); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

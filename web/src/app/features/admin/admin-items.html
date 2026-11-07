@@ -1,0 +1,170 @@
+<div class="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:py-10">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-serif text-4xl font-semibold tracking-tight">{{ 'items.title' | t }}</h1>
+      <p class="mt-1 max-w-lg text-stone-500 dark:text-stone-400">{{ 'items.subtitle' | t }}</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="open()"><app-icon name="plus" [size]="16" /> {{ 'items.new' | t }}</button>
+  </header>
+
+  <p class="mb-2 text-xs text-stone-400">{{ 'items.drag' | t }}</p>
+  <ul class="space-y-2">
+    @for (t of active(); track t.id; let first = $first; let last = $last) {
+      <li draggable="true" (dragstart)="onDragStart(t.id, $event)" (dragover)="onDragOver(t.id, $event)" (dragend)="onDragEnd()"
+        class="card flex items-center gap-3 p-3 pr-4 transition" [class.opacity-40]="dragId() === t.id">
+        <span class="cursor-grab text-stone-300 active:cursor-grabbing dark:text-stone-600"><app-icon name="grip" [size]="18" /></span>
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl" [style.background]="t.color + '1f'" [style.color]="t.color"><app-icon [name]="t.icon" /></span>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold">{{ i18n.pick(t.label) }}</span>
+            @if (t.is_system) { <span class="rounded-md bg-paper-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-stone-500 uppercase dark:bg-stone-800">{{ 'items.system' | t }}</span> }
+            @if (t.invert) { <span class="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:bg-rose-950/40">↓ {{ 'items.invert' | t }}</span> }
+          </div>
+          <div class="truncate text-xs text-stone-500">
+            {{ 'items.kind.' + t.kind | t }}
+            @if (t.kind === 'scale' || t.kind === 'polarity') { · {{ t.min }} … {{ t.max }} }
+            @if (t.unit) { · {{ t.unit }} }
+            · {{ 'items.usage' | t: { n: t.usage_count } }}
+          </div>
+        </div>
+        <div class="flex items-center">
+          <button type="button" class="btn-ghost !p-1.5 sm:hidden" [disabled]="first" (click)="move(t, -1)" aria-label="Up"><app-icon name="chevron-left" [size]="16" class="rotate-90" /></button>
+          <button type="button" class="btn-ghost !p-1.5 sm:hidden" [disabled]="last" (click)="move(t, 1)" aria-label="Down"><app-icon name="chevron-right" [size]="16" class="rotate-90" /></button>
+          <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" (click)="open(t)">{{ 'common.edit' | t }}</button>
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if (archived().length) {
+    <h2 class="mt-10 mb-3 text-xs font-semibold tracking-wider text-stone-400 uppercase">{{ 'items.archived' | t }}</h2>
+    <ul class="space-y-2">
+      @for (t of archived(); track t.id) {
+        <li class="flex items-center gap-3 rounded-2xl border border-dashed border-paper-300 p-3 pr-4 opacity-70 dark:border-stone-700">
+          <span class="grid h-9 w-9 place-items-center rounded-xl grayscale" [style.background]="t.color + '1f'" [style.color]="t.color"><app-icon [name]="t.icon" [size]="18" /></span>
+          <span class="flex-1 font-medium">{{ i18n.pick(t.label) }} <span class="text-xs font-normal text-stone-400">· {{ 'items.usage' | t: { n: t.usage_count } }}</span></span>
+          <button type="button" class="btn-ghost !px-3 !py-1.5 text-xs" (click)="restore(t)"><app-icon name="restore" [size]="14" /> {{ 'items.restore' | t }}</button>
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+<!-- Editor drawer -->
+@if (editing(); as e) {
+  <div class="fixed inset-0 z-40 bg-stone-950/40 backdrop-blur-[2px]" (click)="editing.set(null)"></div>
+  <aside class="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl animate-fade-up flex-col bg-paper-50 shadow-2xl dark:bg-stone-950" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-between border-b border-paper-200 px-6 py-4 dark:border-stone-800">
+      <h2 class="font-serif text-xl font-semibold">{{ (e.id ? 'items.edit' : 'items.new') | t }}</h2>
+      <button type="button" class="btn-ghost !p-2" (click)="editing.set(null)" [attr.aria-label]="'common.close' | t"><app-icon name="x" /></button>
+    </div>
+
+    <form class="flex-1 space-y-5 overflow-y-auto px-6 py-5" (submit)="$event.preventDefault(); save()">
+      <!-- Live preview -->
+      <div class="rounded-2xl border border-dashed border-ink-200 bg-white p-4 dark:border-ink-900 dark:bg-stone-900">
+        <div class="mb-3 text-[10px] font-semibold tracking-wider text-ink-500 uppercase">{{ 'items.preview' | t }}</div>
+        <app-item-input [type]="e" [value]="previewValue()" (changed)="previewValue.set($event ?? undefined)" />
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label">{{ 'items.label_nl' | t }}</label>
+          <input class="input" [value]="e.label.nl" (input)="patchLang('label', 'nl', val($event))" maxlength="100" />
+          @if (errors()['label']) { <p class="mt-1 text-xs text-rose-600">{{ i18n.error(errors()['label']) }}</p> }
+        </div>
+        <div>
+          <label class="label">{{ 'items.label_en' | t }}</label>
+          <input class="input" [value]="e.label.en" (input)="patchLang('label', 'en', val($event))" maxlength="100" />
+        </div>
+        <div>
+          <label class="label">{{ 'items.description_nl' | t }}</label>
+          <input class="input" [value]="e.description.nl" (input)="patchLang('description', 'nl', val($event))" maxlength="255" />
+        </div>
+        <div>
+          <label class="label">{{ 'items.description_en' | t }}</label>
+          <input class="input" [value]="e.description.en" (input)="patchLang('description', 'en', val($event))" maxlength="255" />
+        </div>
+      </div>
+
+      <div>
+        <span class="label">{{ 'items.kind' | t }}</span>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          @for (k of kinds; track k) {
+            <button type="button" (click)="setKind(k)" [disabled]="!!e.usage_count && e.kind !== k"
+              class="rounded-xl border px-3 py-2.5 text-left text-sm transition disabled:opacity-40"
+              [class]="e.kind === k ? 'border-ink-500 bg-ink-50 text-ink-800 dark:bg-ink-950 dark:text-ink-100' : 'border-paper-200 hover:border-stone-300 dark:border-stone-700'">
+              <span class="block font-semibold">{{ 'items.kind.' + k | t }}</span>
+            </button>
+          }
+        </div>
+        <p class="mt-1.5 text-xs text-stone-500">{{ 'items.kind_hint.' + e.kind | t }}</p>
+        @if (errors()['kind']) { <p class="mt-1 text-xs text-rose-600">{{ i18n.error(errors()['kind']) }}</p> }
+      </div>
+
+      @if (e.kind !== 'boolean') {
+        <div class="grid grid-cols-3 gap-3">
+          @if (e.kind !== 'polarity') {
+            <div><label class="label">{{ 'items.min' | t }}</label><input type="number" class="input" [value]="e.min" (change)="patch({ min: num($event) })" /></div>
+          }
+          <div><label class="label">{{ 'items.max' | t }}</label><input type="number" class="input" [value]="e.max" (change)="patch({ max: num($event), min: e.kind === 'polarity' ? -num($event) : e.min })" /></div>
+          <div><label class="label">{{ 'items.step' | t }}</label><input type="number" class="input" min="0.1" step="0.1" [value]="e.step" (change)="patch({ step: num($event) })" /></div>
+          @if (e.kind === 'number') {
+            <div><label class="label">{{ 'items.unit' | t }}</label><input class="input" [value]="e.unit" maxlength="20" (input)="patch({ unit: val($event) })" placeholder="uur, km, glazen" /></div>
+          }
+        </div>
+        @if (errors()['max']) { <p class="-mt-3 text-xs text-rose-600">{{ i18n.error(errors()['max']) }}</p> }
+      }
+
+      @if (e.kind === 'scale' || e.kind === 'polarity') {
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label">{{ 'items.low_label' | t }} (NL)</label><input class="input" [value]="e.low_label.nl" (input)="patchLang('low_label', 'nl', val($event))" /></div>
+          <div><label class="label">{{ 'items.high_label' | t }} (NL)</label><input class="input" [value]="e.high_label.nl" (input)="patchLang('high_label', 'nl', val($event))" /></div>
+          <div><label class="label">{{ 'items.low_label' | t }} (EN)</label><input class="input" [value]="e.low_label.en" (input)="patchLang('low_label', 'en', val($event))" /></div>
+          <div><label class="label">{{ 'items.high_label' | t }} (EN)</label><input class="input" [value]="e.high_label.en" (input)="patchLang('high_label', 'en', val($event))" /></div>
+        </div>
+      }
+
+      <div>
+        <span class="label">{{ 'items.icon' | t }}</span>
+        <div class="grid grid-cols-10 gap-1.5">
+          @for (ic of icons; track ic) {
+            <button type="button" (click)="patch({ icon: ic })" class="grid aspect-square place-items-center rounded-lg border transition"
+              [class]="e.icon === ic ? 'border-transparent text-white' : 'border-paper-200 text-stone-500 hover:border-stone-300 dark:border-stone-700'"
+              [style.background]="e.icon === ic ? e.color : null" [attr.aria-label]="ic"><app-icon [name]="ic" [size]="17" /></button>
+          }
+        </div>
+      </div>
+
+      <div>
+        <span class="label">{{ 'items.color' | t }}</span>
+        <div class="flex flex-wrap items-center gap-2">
+          @for (c of colors; track c) {
+            <button type="button" (click)="patch({ color: c })" class="h-8 w-8 rounded-full transition hover:scale-110" [style.background]="c"
+              [class.ring-2]="e.color === c" [class.ring-offset-2]="e.color === c" [class.ring-stone-800]="e.color === c" [attr.aria-label]="c"></button>
+          }
+          <input type="color" class="h-8 w-10 cursor-pointer rounded-lg border border-paper-200 bg-transparent dark:border-stone-700" [value]="e.color" (input)="patch({ color: val($event) })" />
+        </div>
+      </div>
+
+      @if (e.kind !== 'boolean') {
+        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-paper-200 p-3 dark:border-stone-700">
+          <input type="checkbox" class="h-4 w-4 accent-ink-600" [checked]="e.invert" (change)="patch({ invert: $any($event.target).checked })" />
+          <span class="text-sm">{{ 'items.invert' | t }}</span>
+        </label>
+      }
+    </form>
+
+    <div class="flex items-center justify-between gap-3 border-t border-paper-200 px-6 py-4 dark:border-stone-800">
+      @if (e.id) {
+        <button type="button" class="btn-danger" (click)="remove(e)">
+          <app-icon [name]="e.is_system || e.usage_count ? 'archive' : 'trash'" [size]="15" />
+          {{ (e.is_system || e.usage_count ? 'items.archive' : 'items.delete') | t }}
+        </button>
+      } @else { <span></span> }
+      <div class="flex gap-2">
+        <button type="button" class="btn-ghost" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="btn-primary" [disabled]="busy()" (click)="save()">{{ 'common.save' | t }}</button>
+      </div>
+    </div>
+  </aside>
+}

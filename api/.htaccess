@@ -1,0 +1,25 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Pass the Authorization header through to PHP (needed on many CGI/FastCGI hosts).
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Never serve internals directly.
+  RewriteRule ^(src|storage|database|bin)(/|$) - [F,L]
+  RewriteRule ^config\.php$ - [F,L]
+
+  # Installer is a real folder.
+  RewriteRule ^install(/.*)?$ - [L]
+
+  # Everything else goes to the front controller.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_php.c>
+  php_value upload_max_filesize 16M
+  php_value post_max_size 64M
+</IfModule>

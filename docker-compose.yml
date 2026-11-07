@@ -1,0 +1,50 @@
+# Local backend for development:  docker compose up -d
+#   API      http://localhost:8080/api/health
+#   Adminer  http://localhost:8081  (server: db, user: ediary, password: ediary)
+# The Angular dev server (cd web && npm start) proxies /api to port 8080.
+
+services:
+  php:
+    build: ./docker/php
+    ports:
+      - "8080:80"
+    environment:
+      APP_ENV: dev
+      APP_TIMEZONE: Europe/Amsterdam
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ediary
+      DB_USER: ediary
+      DB_PASS: ediary
+    volumes:
+      - ./api:/var/www/html/api
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ediary
+      MYSQL_USER: ediary
+      MYSQL_PASSWORD: ediary
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  adminer:
+    image: adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - db
+
+volumes:
+  dbdata:
