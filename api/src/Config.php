@@ -38,6 +38,15 @@ final class Config
                 'db_pass'  => getenv('DB_PASS') ?: '',
                 'timezone' => getenv('APP_TIMEZONE') ?: 'Europe/Amsterdam',
                 'cors_origins' => array_filter(explode(',', getenv('CORS_ORIGINS') ?: '')),
+                'app_url'        => getenv('APP_URL') ?: '',
+                'registration'   => getenv('REGISTRATION') !== '0',
+                'mail_from'      => getenv('MAIL_FROM') ?: '',
+                'mail_from_name' => getenv('MAIL_FROM_NAME') ?: 'ediary',
+                'smtp_host'      => getenv('SMTP_HOST') ?: '',
+                'smtp_port'      => (int) (getenv('SMTP_PORT') ?: 587),
+                'smtp_secure'    => getenv('SMTP_SECURE') !== false ? getenv('SMTP_SECURE') : 'tls',
+                'smtp_user'      => getenv('SMTP_USER') ?: '',
+                'smtp_pass'      => getenv('SMTP_PASS') ?: '',
             ];
             return self::$values;
         }
@@ -65,6 +74,18 @@ final class Config
     {
         $base = self::get('storage_path') ?: EDIARY_ROOT . '/storage';
         return rtrim($base, '/') . ($sub !== '' ? '/' . ltrim($sub, '/') : '');
+    }
+
+    /** Public address of the app (no trailing slash), used for links in emails. Empty when not configured. */
+    public static function appUrl(): string
+    {
+        return rtrim((string) self::get('app_url', ''), '/');
+    }
+
+    /** Self-registration needs an app URL to build confirmation links, and can be switched off in config.php. */
+    public static function registrationEnabled(): bool
+    {
+        return self::get('registration', true) !== false && self::appUrl() !== '';
     }
 
     /** Used by the installer once it has written config.php. */

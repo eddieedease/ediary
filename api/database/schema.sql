@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   role           ENUM('admin','user') NOT NULL DEFAULT 'user',
   locale         CHAR(2) NOT NULL DEFAULT 'nl',
   is_active      TINYINT(1) NOT NULL DEFAULT 1,
+  is_verified    TINYINT(1) NOT NULL DEFAULT 1, -- 0 = self-registered, email not confirmed yet
   created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_login_at  DATETIME NULL,
   PRIMARY KEY (id),
@@ -36,6 +37,30 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_attempts_lookup (ip, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Single-use tokens sent by email (only the SHA-256 hash is stored).
+CREATE TABLE IF NOT EXISTS user_tokens (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED NOT NULL,
+  purpose     VARCHAR(20) NOT NULL,
+  token_hash  CHAR(64) NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at  DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_user_tokens_hash (token_hash),
+  KEY idx_user_tokens_user (user_id, purpose),
+  CONSTRAINT fk_user_tokens_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Generic per-IP rate limiting for public endpoints (registration, resend, verify).
+CREATE TABLE IF NOT EXISTS rate_limits (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  ip          VARCHAR(45) NOT NULL,
+  action      VARCHAR(30) NOT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_rate_lookup (action, ip, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- System-wide definitions of what can be logged per day.

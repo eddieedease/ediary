@@ -7,6 +7,7 @@ use Ediary\Controllers\EntryController;
 use Ediary\Controllers\ExportController;
 use Ediary\Controllers\ImageController;
 use Ediary\Controllers\ItemTypeController;
+use Ediary\Controllers\RegistrationController;
 use Ediary\Controllers\TimelineController;
 use Ediary\Controllers\UserController;
 use Ediary\HttpException;
@@ -42,11 +43,15 @@ $router
             'version'   => EDIARY_VERSION,
             'installed' => $installed,
             'env'       => Config::get('env', 'production'),
+            'registration' => $installed && Config::registrationEnabled(),
         ]);
     }, 'public')
 
     // Auth & profile
     ->post('/auth/login', [AuthController::class, 'login'], 'public')
+    ->post('/auth/register', [RegistrationController::class, 'register'], 'public')
+    ->post('/auth/verify', [RegistrationController::class, 'verify'], 'public')
+    ->post('/auth/resend-verification', [RegistrationController::class, 'resend'], 'public')
     ->post('/auth/logout', [AuthController::class, 'logout'])
     ->get('/auth/me', [AuthController::class, 'me'])
     ->put('/auth/me', [AuthController::class, 'updateMe'])
@@ -84,6 +89,9 @@ try {
     $request = Request::fromGlobals();
     if ($request->path !== '/health' && !Config::isConfigured()) {
         throw new HttpException(503, 'not_installed');
+    }
+    if ($request->path !== '/health') {
+        Schema::upgradeIfNeeded();
     }
     $router->dispatch($request);
 } catch (HttpException $e) {

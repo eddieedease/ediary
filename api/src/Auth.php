@@ -43,7 +43,7 @@ final class Auth
         $row = Database::one(
             'SELECT u.*, t.id AS token_id, t.last_used_at AS token_used
                FROM auth_tokens t JOIN users u ON u.id = t.user_id
-              WHERE t.token_hash = ? AND t.expires_at > NOW() AND u.is_active = 1',
+              WHERE t.token_hash = ? AND t.expires_at > NOW() AND u.is_active = 1 AND u.is_verified = 1',
             [hash('sha256', $token)]
         );
         if (!$row) {
@@ -76,6 +76,11 @@ final class Auth
             throw HttpException::unauthorized('auth.invalid_credentials');
         }
 
+        // Correct password but email not confirmed yet: say so (and only then, so this reveals nothing new).
+        if (!(int) ($user['is_verified'] ?? 1)) {
+            throw HttpException::forbidden('auth.email_unverified');
+        }
+
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             Database::run('UPDATE users SET password_hash = ? WHERE id = ?', [self::hash($password), $user['id']]);
         }
@@ -99,6 +104,7 @@ final class Auth
             'role'         => $u['role'],
             'locale'       => $u['locale'],
             'is_active'    => (bool) $u['is_active'],
+            'is_verified'  => (bool) ($u['is_verified'] ?? true),
             'created_at'   => $u['created_at'],
             'last_login_at'=> $u['last_login_at'],
         ];

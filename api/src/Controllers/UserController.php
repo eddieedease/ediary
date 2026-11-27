@@ -89,6 +89,9 @@ final class UserController
             }
             $data['is_active'] = $in['is_active'] ? 1 : 0;
         }
+        if (isset($in['is_verified'])) {
+            $data['is_verified'] = $in['is_verified'] ? 1 : 0;
+        }
         if (!empty($in['password'])) {
             if ($e = Validate::password((string) $in['password'])) {
                 $errors['password'] = $e;

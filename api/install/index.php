@@ -36,6 +36,11 @@ $T = [
         'locked' => 'ediary is al geïnstalleerd. Het installatieprogramma is vergrendeld.',
         'cfg_manual' => 'config.php kon niet worden geschreven. Maak het bestand api/config.php aan met deze inhoud:',
         'default_lang' => 'Standaardtaal',
+        'site' => 'Website & e-mail', 'app_url' => 'Adres van je site', 'bad_url' => 'Vul een geldig adres in, bijv. https://dagboek.example.nl',
+        'mail_hint' => 'Nodig voor bevestigingsmails bij registratie. Laat SMTP-server leeg om PHP mail() te gebruiken (komt vaker in spam).',
+        'mail_from' => 'Afzenderadres', 'smtp_host' => 'SMTP-server', 'smtp_port' => 'Poort', 'smtp_secure' => 'Beveiliging',
+        'smtp_user' => 'SMTP-gebruiker', 'smtp_pass' => 'SMTP-wachtwoord', 'registration' => 'Iedereen mag zich registreren (met e-mailbevestiging)',
+        'bad_from' => 'Ongeldig afzenderadres.',
     ],
     'en' => [
         'title' => 'Install ediary', 'intro' => 'A few steps and your diary is ready.',
@@ -54,6 +59,11 @@ $T = [
         'locked' => 'ediary is already installed. The installer is locked.',
         'cfg_manual' => 'config.php could not be written. Create api/config.php with this content:',
         'default_lang' => 'Default language',
+        'site' => 'Website & email', 'app_url' => 'Address of your site', 'bad_url' => 'Enter a valid address, e.g. https://diary.example.com',
+        'mail_hint' => 'Needed for confirmation emails when people register. Leave SMTP server empty to use PHP mail() (lands in spam more often).',
+        'mail_from' => 'Sender address', 'smtp_host' => 'SMTP server', 'smtp_port' => 'Port', 'smtp_secure' => 'Security',
+        'smtp_user' => 'SMTP user', 'smtp_pass' => 'SMTP password', 'registration' => 'Anyone may register (with email confirmation)',
+        'bad_from' => 'Invalid sender address.',
     ],
 ][$lang];
 
@@ -83,6 +93,11 @@ $checks = [
 // config.php not writable is a soft requirement: we show its contents to paste manually.
 $hardOk = !in_array(false, array_diff_key($checks, ['writable_cfg' => 1]), true);
 
+// Best guess of the public address: this installer lives at <site>/api/install/.
+$https = ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+$detectedUrl = ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
+    . rtrim(preg_replace('#/api/install(/.*)?$#', '', dirname($_SERVER['SCRIPT_NAME'] ?? '/api/install/index.php')), '/');
+
 $step = (int) ($_POST['step'] ?? $_GET['step'] ?? 1);
 $error = '';
 $db = $_SESSION['db'] ?? ['db_host' => 'localhost', 'db_port' => 3306, 'db_name' => 'ediary', 'db_user' => '', 'db_pass' => ''];
@@ -109,7 +124,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $username = trim($_POST['username'] ?? '');
         $password = (string) ($_POST['password'] ?? '');
         $defaultLang = ($_POST['default_lang'] ?? 'nl') === 'en' ? 'en' : 'nl';
-        if (!preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $username)) {
+        $appUrl = rtrim(trim($_POST['app_url'] ?? ''), '/');
+        $mailFrom = trim($_POST['mail_from'] ?? '');
+        $secure = in_array($_POST['smtp_secure'] ?? 'tls', ['tls', 'ssl', ''], true) ? ($_POST['smtp_secure'] ?? 'tls') : 'tls';
+        if (!preg_match('#^https?://[^\s/]+(/[^\s]*)?$#', $appUrl)) {
+            $error = $T['bad_url'];
+        } elseif ($mailFrom !== '' && !filter_var($mailFrom, FILTER_VALIDATE_EMAIL)) {
+            $error = $T['bad_from'];
+        } elseif (!preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $username)) {
             $error = $T['bad_username'];
         } elseif (mb_strlen($password) < 6) {
             $error = $T['short'];
@@ -134,6 +156,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'db_pass'      => $db['db_pass'],
                     'timezone'     => date_default_timezone_get(),
                     'cors_origins' => [],
+                    'app_url'        => $appUrl,
+                    'registration'   => !empty($_POST['registration']),
+                    'mail_from'      => $mailFrom,
+                    'mail_from_name' => 'ediary',
+                    'smtp_host'      => trim($_POST['smtp_host'] ?? ''),
+                    'smtp_port'      => (int) ($_POST['smtp_port'] ?? 587) ?: 587,
+                    'smtp_secure'    => $secure,
+                    'smtp_user'      => trim($_POST['smtp_user'] ?? ''),
+                    'smtp_pass'      => (string) ($_POST['smtp_pass'] ?? ''),
                 ], true) . ";\n";
                 $_SESSION['config_written'] = @file_put_contents(Config::path(), $config) !== false;
                 $_SESSION['config_content'] = $config;
@@ -179,6 +210,21 @@ if ($step === 1) {
     echo '<div class="row"><label>' . $h($T['password']) . '<input name="password" type="password" required minlength="6" autocomplete="new-password"></label>';
     echo '<label>' . $h($T['password2']) . '<input name="password2" type="password" required minlength="6" autocomplete="new-password"></label></div>';
     echo '<label>' . $h($T['default_lang']) . '<select name="default_lang"><option value="nl">Nederlands</option><option value="en"' . ($lang === 'en' ? ' selected' : '') . '>English</option></select></label>';
+    $sec = $_POST['smtp_secure'] ?? 'tls';
+    echo '<h2>' . $h($T['site']) . '</h2>';
+    echo '<label>' . $h($T['app_url']) . '<input name="app_url" type="url" required value="' . $h($_POST['app_url'] ?? $detectedUrl) . '"></label>';
+    echo '<p class="muted">' . $h($T['mail_hint']) . '</p>';
+    echo '<label>' . $h($T['mail_from']) . '<input name="mail_from" type="email" placeholder="noreply@' . $h(preg_replace('/^www\./', '', $_SERVER['HTTP_HOST'] ?? 'example.com')) . '" value="' . $h($_POST['mail_from'] ?? '') . '"></label>';
+    echo '<div class="row"><label>' . $h($T['smtp_host']) . '<input name="smtp_host" value="' . $h($_POST['smtp_host'] ?? '') . '" autocomplete="off"></label>';
+    echo '<label class="small">' . $h($T['smtp_port']) . '<input name="smtp_port" type="number" value="' . $h((string) ($_POST['smtp_port'] ?? 587)) . '"></label></div>';
+    echo '<label>' . $h($T['smtp_secure']) . '<select name="smtp_secure">'
+        . '<option value="tls"' . ($sec === 'tls' ? ' selected' : '') . '>STARTTLS (587)</option>'
+        . '<option value="ssl"' . ($sec === 'ssl' ? ' selected' : '') . '>SSL/TLS (465)</option>'
+        . '<option value=""' . ($sec === '' ? ' selected' : '') . '>—</option></select></label>';
+    echo '<div class="row"><label>' . $h($T['smtp_user']) . '<input name="smtp_user" value="' . $h($_POST['smtp_user'] ?? '') . '" autocomplete="off"></label>';
+    echo '<label>' . $h($T['smtp_pass']) . '<input name="smtp_pass" type="password" value="" autocomplete="new-password"></label></div>';
+    $regChecked = $_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($_POST['registration']);
+    echo '<label class="check"><input type="checkbox" name="registration" value="1"' . ($regChecked ? ' checked' : '') . '> ' . $h($T['registration']) . '</label>';
     echo '<button class="btn">' . $h($T['install']) . '</button></form>';
 } else {
     echo '<p class="ok big">🎉 ' . $h($T['success']) . '</p>';
@@ -222,6 +268,8 @@ function render(array $T, string $lang, callable $h, int $step, string $body, st
   .checks li { padding:6px 0; border-bottom:1px dashed var(--line) }
   .ok { color:var(--ok) } .bad, .err { color:var(--bad) } .warn { color:var(--warn) } .muted { color:var(--muted); font-size:13px }
   .big { font-size:20px; font-weight:600 }
+  h2 { font-family: Georgia, serif; font-size:18px; margin:26px 0 4px; padding-top:18px; border-top:1px solid var(--line) }
+  label.check { display:flex; gap:8px; align-items:center; font-weight:500 } label.check input { width:auto; margin:0 }
   .alert { background:#fef2f2; color:var(--bad); padding:10px 14px; border-radius:10px; margin:0 0 18px; font-size:14px }
   pre { background:#f5f5f4; padding:12px; border-radius:10px; overflow:auto; font-size:12px }
   .lang { float:right; font-size:13px } .lang a { color:var(--muted); margin-left:8px } .lang a.on { color:var(--ink); font-weight:700 }

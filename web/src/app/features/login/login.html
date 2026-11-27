@@ -39,11 +39,27 @@
             @if (error()) {
               <p class="animate-fade-up text-sm font-medium text-rose-600 dark:text-rose-400" role="alert">{{ error() }}</p>
             }
+            @if (unverified()) {
+              @if (resent()) {
+                <p class="flex items-start gap-2 rounded-xl bg-ink-50 px-3 py-2.5 text-sm text-ink-800 dark:bg-ink-950/50 dark:text-ink-200" role="status">
+                  <app-icon name="mail" [size]="16" class="mt-0.5 shrink-0" /> {{ 'login.resent' | t }}
+                </p>
+              } @else {
+                <button type="button" class="text-sm font-medium text-ink-600 hover:underline dark:text-ink-300" (click)="resend()">{{ 'login.resend' | t }}</button>
+              }
+            }
             <button class="btn-primary w-full !py-2.5" [disabled]="busy() || !username() || !password()">
               @if (busy()) { <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"></span> }
               {{ 'login.submit' | t }}
             </button>
           </form>
+
+          @if (registration()) {
+            <p class="mt-6 border-t border-dashed border-paper-200 pt-4 text-center text-sm text-stone-500 dark:border-stone-800 dark:text-stone-400">
+              {{ 'login.no_account' | t }}
+              <a routerLink="/register" class="font-medium text-ink-600 hover:underline dark:text-ink-300">{{ 'login.create_account' | t }}</a>
+            </p>
+          }
 
           @if (dev()) {
             <div class="mt-6 border-t border-dashed border-paper-200 pt-4 text-center text-xs text-stone-500 dark:border-stone-800">

@@ -9,6 +9,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login').then((m) => m.Login),
   },
   {
+    path: 'register',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/register/register').then((m) => m.Register),
+  },
+  {
+    // No guard: the link may be opened while someone else is still signed in on this device.
+    path: 'verify',
+    loadComponent: () => import('./features/register/verify').then((m) => m.Verify),
+  },
+  {
     path: '',
     component: Shell,
     canActivate: [authGuard],

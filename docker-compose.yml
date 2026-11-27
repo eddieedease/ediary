@@ -1,6 +1,7 @@
 # Local backend for development:  docker compose up -d
 #   API      http://localhost:8080/api/health
 #   Adminer  http://localhost:8081  (server: db, user: ediary, password: ediary)
+#   Mailpit  http://localhost:8025  (every email the app sends lands here)
 # The Angular dev server (cd web && npm start) proxies /api to port 8080.
 
 services:
@@ -16,11 +17,18 @@ services:
       DB_NAME: ediary
       DB_USER: ediary
       DB_PASS: ediary
+      APP_URL: http://localhost:4200
+      MAIL_FROM: noreply@ediary.test
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: ""
     volumes:
       - ./api:/var/www/html/api
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   db:
     image: mysql:8.4
@@ -45,6 +53,11 @@ services:
       - "8081:8080"
     depends_on:
       - db
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8025:8025"
 
 volumes:
   dbdata:

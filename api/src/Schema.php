@@ -8,6 +8,9 @@ namespace Ediary;
  */
 final class Schema
 {
+    /** Bump when the database needs changes that CREATE TABLE IF NOT EXISTS can't make on its own. */
+    public const REVISION = 2;
+
     public static function install(): void
     {
         $sql = file_get_contents(EDIARY_ROOT . '/database/schema.sql');
@@ -16,8 +19,31 @@ final class Schema
         foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
             Database::pdo()->exec($statement);
         }
+        self::migrate();
         self::seedItemTypes();
         self::setSetting('schema_version', EDIARY_VERSION);
+        self::setSetting('schema_revision', (string) self::REVISION);
+    }
+
+    /**
+     * Brings an existing installation up to date (new tables/columns) after files were
+     * uploaded. Costs one small query per request when nothing needs to be done.
+     */
+    public static function upgradeIfNeeded(): void
+    {
+        $current = (int) (Database::value('SELECT value FROM settings WHERE name = "schema_revision"') ?: 1);
+        if ($current < self::REVISION && self::isInstalled()) {
+            self::install();
+        }
+    }
+
+    /** Column changes for databases created by an older version. Every step is idempotent. */
+    private static function migrate(): void
+    {
+        // r2: email verification for self-registered accounts. Existing users count as verified.
+        if (!Database::one("SHOW COLUMNS FROM users LIKE 'is_verified'")) {
+            Database::pdo()->exec('ALTER TABLE users ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER is_active');
+        }
     }
 
     public static function isInstalled(): bool

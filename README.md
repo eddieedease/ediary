@@ -32,6 +32,10 @@ Built to run on plain **shared hosting** (PHP 8.1+ & MySQL, no Composer, no Node
 - **Insights:** correlations between items ("sleep and energy move together")
 - Streaks, word and photo counts, plus a vertical timeline of entries
 
+**Accounts**
+- Self-registration with email confirmation: single-use links (stored hashed, valid 48h), no account enumeration, honeypot and per-IP rate limits against bots. Unconfirmed accounts are removed after 7 days
+- Admins can also create accounts directly, see who hasn't confirmed yet, and confirm someone by hand
+
 **Other**
 - Journal with full-text search, grouped by month
 - Settings: profile, language, light/dark/system theme, password, **JSON export** of all your data
@@ -69,6 +73,7 @@ On start, the PHP container creates the schema, the default items and two dev ac
 | http://localhost:4200              | Angular app                                  |
 | http://localhost:8080/api/health   | API health                                   |
 | http://localhost:8081              | Adminer (server `db`, user/pass `ediary`)    |
+| http://localhost:8025              | Mailpit: every email the app sends lands here |
 
 Reset the demo data: `docker compose exec php php api/bin/dev-setup.php --reset-demo`
 
@@ -94,10 +99,14 @@ release/
 
 1. Create a MySQL database and user in your hosting panel.
 2. Upload the **contents** of `release/` to your web root (or subfolder).
-3. Open `https://your-domain/api/install/` and follow the wizard (NL/EN). It checks requirements, tests the database, creates the tables and your admin account, and writes `api/config.php`.
+3. Open `https://your-domain/api/install/` and follow the wizard (NL/EN). It checks requirements, tests the database, creates the tables and your admin account, asks for the site address and (optionally) SMTP settings, and writes `api/config.php`.
 4. Optionally delete the `api/install/` folder afterwards (it locks itself anyway).
 
 Requirements: PHP 8.1+ with `pdo_mysql`, `gd`, `fileinfo`, `mbstring`; Apache with `mod_rewrite` (standard on most hosts). The API also accepts `index.php?r=/path` on hosts without rewrite, and sends the token in `X-Auth-Token` too, for hosts that strip the `Authorization` header.
+
+**Email & registration.** Confirmation emails are sent over SMTP when `smtp_host` is set in `api/config.php` (use a real mailbox on your domain, e.g. `noreply@yourdomain`, for good deliverability), otherwise with PHP `mail()`. Registration needs `app_url` to build the links, and can be switched off with `'registration' => false`. See `api/config.sample.php`.
+
+**Updating.** Upload the new files over the old ones (never overwrite `api/config.php` or `api/storage/uploads/`). Database changes are applied automatically on the first request after the upload.
 
 To keep uploads outside the web root, set `'storage_path' => '/home/account/ediary-storage'` in `api/config.php`.
 
@@ -111,14 +120,14 @@ api/
 ├── install/index.php      web installer
 ├── bin/dev-setup.php      dev schema + accounts + demo data
 ├── database/schema.sql
-├── src/                   Router, Request/Response, Auth, Database, Images, Schema
-│   └── Controllers/       Auth, Entry, ItemType, Image, Timeline, User, Export
+├── src/                   Router, Request/Response, Auth, Database, Images, Schema, Mailer, Emails, RateLimit
+│   └── Controllers/       Auth, Registration, Entry, ItemType, Image, Timeline, User, Export
 └── storage/uploads/       private image storage (denied by .htaccess)
 web/src/app/
 ├── core/                  auth (token + interceptor + guards), i18n, item types store, models, dates, theme/toasts
 ├── shared/                icon set, item input, line chart, heatmap, auth image, logo
 ├── layout/shell.ts        sidebar / mobile bottom nav
-└── features/              login, day, timeline, journal, settings, admin (items, users)
+└── features/              login, register (+ verify), day, timeline, journal, settings, admin (items, users)
 docker/                    PHP 8.3 + Apache image
 scripts/                   release build, root .htaccess, PHP built-in server router
 ```
@@ -128,6 +137,7 @@ scripts/                   release build, root .htaccess, PHP built-in server ro
 | Method | Path | |
 |---|---|---|
 | `POST` | `/auth/login` · `/auth/logout` | token auth (opaque bearer tokens, sliding 30-day expiry, login rate limit) |
+| `POST` | `/auth/register` · `/auth/verify` · `/auth/resend-verification` | self-registration with email confirmation |
 | `GET/PUT` | `/auth/me` | profile, language, password |
 | `GET` | `/item-types` | `?all=1` includes archived |
 | `POST/PUT/DELETE` | `/item-types[/{id}]`, `PUT /item-types/order` | admin |

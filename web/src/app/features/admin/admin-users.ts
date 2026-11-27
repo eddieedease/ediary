@@ -16,6 +16,7 @@ interface Draft {
   role: 'admin' | 'user';
   locale: Locale;
   is_active: boolean;
+  is_verified: boolean;
   password: string;
 }
 
@@ -46,6 +47,7 @@ interface Draft {
                 <span class="font-semibold">{{ u.display_name }}</span>
                 <span class="text-sm text-stone-400">&#64;{{ u.username }}</span>
                 @if (u.role === 'admin') { <span class="rounded-md bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-700 uppercase dark:bg-ink-900 dark:text-ink-200">{{ 'users.role.admin' | t }}</span> }
+                @if (!u.is_verified) { <span class="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 uppercase dark:bg-amber-950 dark:text-amber-300">{{ 'users.unverified' | t }}</span> }
                 @if (u.id === auth.user()?.id) { <span class="text-xs text-stone-400">({{ 'users.you' | t }})</span> }
               </div>
               <div class="text-xs text-stone-500">
@@ -102,6 +104,10 @@ interface Draft {
                 {{ 'users.active' | t }}
               </label>
               @if (errors()['is_active']) { <p class="text-xs text-rose-600">{{ i18n.error(errors()['is_active']) }}</p> }
+              <label class="flex items-center gap-3 text-sm">
+                <input type="checkbox" class="h-4 w-4 accent-ink-600" [checked]="d.is_verified" (change)="patch({ is_verified: $any($event.target).checked })" />
+                {{ 'users.verified' | t }}
+              </label>
             }
           </div>
           <div class="mt-6 flex items-center justify-between">
@@ -148,8 +154,8 @@ export class AdminUsers {
   protected open(u?: User): void {
     this.errors.set({});
     this.draft.set(u
-      ? { id: u.id, username: u.username, display_name: u.display_name, email: u.email ?? '', role: u.role, locale: u.locale, is_active: u.is_active, password: '' }
-      : { id: 0, username: '', display_name: '', email: '', role: 'user', locale: 'nl', is_active: true, password: '' });
+      ? { id: u.id, username: u.username, display_name: u.display_name, email: u.email ?? '', role: u.role, locale: u.locale, is_active: u.is_active, is_verified: u.is_verified, password: '' }
+      : { id: 0, username: '', display_name: '', email: '', role: 'user', locale: 'nl', is_active: true, is_verified: true, password: '' });
   }
 
   protected patch(p: Partial<Draft>): void {

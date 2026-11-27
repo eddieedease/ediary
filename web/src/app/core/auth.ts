@@ -6,6 +6,20 @@ import { I18n } from './i18n';
 import { Locale, User } from './models';
 
 const TOKEN_KEY = 'ediary.token';
+
+interface Session {
+  token: string;
+  user: User;
+}
+
+export interface RegisterData {
+  username: string;
+  email: string;
+  password: string;
+  display_name: string;
+  /** Honeypot: always empty for real people. */
+  website: string;
+}
 const USER_KEY = 'ediary.user';
 
 /** Base path of the PHP API, relative to the app's <base href>. Works at the domain root and in a subfolder. */
@@ -23,9 +37,27 @@ export class AuthService {
   readonly isAdmin = computed(() => this.user()?.role === 'admin');
 
   async login(username: string, password: string): Promise<void> {
-    const res = await firstValueFrom(
-      this.http.post<{ token: string; user: User }>(`${API}/auth/login`, { username, password }),
+    this.startSession(
+      await firstValueFrom(this.http.post<Session>(`${API}/auth/login`, { username, password })),
     );
+  }
+
+  /** Creates an unconfirmed account; the server emails a confirmation link. */
+  async register(data: RegisterData): Promise<void> {
+    await firstValueFrom(this.http.post(`${API}/auth/register`, { ...data, locale: this.i18n.locale() }));
+  }
+
+  /** Confirms the email address with the token from the link, and signs the user in. */
+  async verify(token: string): Promise<void> {
+    this.startSession(await firstValueFrom(this.http.post<Session>(`${API}/auth/verify`, { token })));
+  }
+
+  /** Asks for a new confirmation link (by username or email). The server answers the same either way. */
+  async resendVerification(login: string): Promise<void> {
+    await firstValueFrom(this.http.post(`${API}/auth/resend-verification`, { login }));
+  }
+
+  private startSession(res: Session): void {
     this.token.set(res.token);
     write(TOKEN_KEY, res.token);
     this.setUser(res.user);

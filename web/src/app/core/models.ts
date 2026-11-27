@@ -10,6 +10,7 @@ export interface User {
   role: 'admin' | 'user';
   locale: Locale;
   is_active: boolean;
+  is_verified: boolean;
   created_at: string;
   last_login_at: string | null;
   entry_count?: number;
